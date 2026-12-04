@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#059669" id="meta-theme-color">
+  <meta name="description" content="SakuKost — Aplikasi catatan keuangan harian pribadi bergaya fintech modern, anti-impulsif, dan hemat anak kost.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SakuKost">
+
+  <title>SakuKost — Catatan Keuangan Harian</title>
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./style.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <!-- PIN Lock / Setup Overlay -->
+  <div id="pin-overlay" class="pin-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pin-title">
+    <div class="pin-card">
+      <div class="pin-brand">
+        <div class="brand-badge brand-badge-lg">
+          <i data-lucide="wallet"></i>
+        </div>
+        <span class="pin-app-name">SakuKost</span>
+      </div>
+      <h2 id="pin-title" class="pin-title">Masukkan PIN</h2>
+      <p id="pin-subtitle" class="pin-subtitle">Masukkan 4 digit PIN keamanan Anda</p>
+
+      <div id="pin-dots" class="pin-dots" aria-label="Status input PIN">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <p id="pin-error" class="pin-error hidden"></p>
+
+      <div class="pin-keypad">
+        <button type="button" class="pin-key" data-pin-digit="1">1</button>
+        <button type="button" class="pin-key" data-pin-digit="2">2</button>
+        <button type="button" class="pin-key" data-pin-digit="3">3</button>
+        <button type="button" class="pin-key" data-pin-digit="4">4</button>
+        <button type="button" class="pin-key" data-pin-digit="5">5</button>
+        <button type="button" class="pin-key" data-pin-digit="6">6</button>
+        <button type="button" class="pin-key" data-pin-digit="7">7</button>
+        <button type="button" class="pin-key" data-pin-digit="8">8</button>
+        <button type="button" class="pin-key" data-pin-digit="9">9</button>
+        <button type="button" class="pin-key pin-key-action" id="pin-cancel-btn">Batal</button>
+        <button type="button" class="pin-key" data-pin-digit="0">0</button>
+        <button type="button" class="pin-key pin-key-action" id="pin-backspace-btn" aria-label="Hapus digit">
+          <i data-lucide="delete"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Mobile-First App Shell -->
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-badge">
+          <i data-lucide="wallet"></i>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-name">SakuKost</h1>
+          <span id="header-wib-date" class="brand-date">Memuat tanggal WIB...</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" id="btn-install-pwa" class="icon-pill hidden" title="Pasang Aplikasi ke Layar Utama" aria-label="Pasang Aplikasi">
+          <i data-lucide="download"></i>
+          <span>Pasang</span>
+        </button>
+        <button type="button" id="btn-lock-app" class="icon-btn hidden" title="Kunci Aplikasi" aria-label="Kunci Aplikasi">
+          <i data-lucide="lock"></i>
+        </button>
+        <button type="button" id="btn-theme-toggle" class="icon-btn" title="Ganti Tema Terang/Gelap" aria-label="Ganti Tema">
+          <i data-lucide="moon" id="theme-icon"></i>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- TAB 1: BERANDA -->
+      <section id="view-home" class="view active" aria-label="Beranda">
+        <!-- Hero Card: Sisa Jatah Harian -->
+        <article id="daily-hero-card" class="card hero-card status-safe">
+          <div class="hero-top">
+            <div>
+              <span class="hero-label">Sisa Jatah Hari Ini (WIB)</span>
+              <div id="hero-remaining" class="hero-amount tabular-nums">Rp0</div>
+            </div>
+            <span id="hero-status-pill" class="status-pill">Aman</span>
+          </div>
+
+          <div class="progress-track hero-progress-track">
+            <div id="hero-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div class="hero-meta-row">
+            <span>Terpakai: <strong id="hero-spent" class="tabular-nums">Rp0</strong></span>
+            <span>Batas: <strong id="hero-limit" class="tabular-nums">Rp0</strong>/hari</span>
+          </div>
+
+          <div class="hero-stats-grid">
+            <div class="hero-stat-box">
+              <div class="hero-stat-icon">
+                <i data-lucide="flame"></i>
+              </div>
+              <div>
+                <span class="hero-stat-label">Streak Hemat</span>
+                <strong id="hero-streak" class="hero-stat-value tabular-nums">0 hari</strong>
+              </div>
+            </div>
+            <div class="hero-stat-box">
+              <div class="hero-stat-icon">
+                <i data-lucide="sparkles"></i>
+              </div>
+              <div>
+                <span class="hero-stat-label">Bonus Hemat Hari Ini</span>
+                <strong id="hero-bonus" class="hero-stat-value tabular-nums">Rp0</strong>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Quick-Log 5 Detik -->
+        <article class="card quick-log-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="zap" class="title-icon"></i>
+              <h2 class="card-title">Quick-Log 5 Detik</h2>
+            </div>
+            <span class="hint-badge">Ketik singkat</span>
+          </div>
+
+          <form id="quick-log-form" autocomplete="off">
+            <div class="quick-input-wrap">
+              <input
+                type="text"
+                id="quick-input"
+                class="quick-input"
+                placeholder='Contoh: "nasi goreng 15k" atau "kopi 18rb"'
+                aria-label="Catat pengeluaran cepat"
+                required
+              >
+              <button type="submit" class="btn-quick-submit" aria-label="Simpan pengeluaran">
+                <i data-lucide="plus"></i>
+                <span>Catat</span>
+              </button>
+            </div>
+
+            <div id="quick-preview" class="quick-preview hidden">
+              <span class="quick-preview-item">Item: <strong id="preview-name">-</strong></span>
+              <span class="quick-preview-sep">•</span>
+              <span class="quick-preview-amount">Nominal: <strong id="preview-amount" class="tabular-nums">Rp0</strong></span>
+            </div>
+
+            <div id="quick-category-chips" class="category-chips" role="radiogroup" aria-label="Pilih kategori">
+              <!-- Rendered dynamically by app.js -->
+            </div>
+          </form>
+        </article>
+
+        <!-- Bocor Halus & Target Impian Highlights -->
+        <div class="two-col-stack">
+          <!-- Bocor Halus Card -->
+          <article class="card bocor-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <i data-lucide="droplets" class="title-icon text-amber"></i>
+                <h2 class="card-title">Pelacak "Bocor Halus"</h2>
+              </div>
+              <span id="bocor-threshold-badge" class="pill-soft pill-amber">&lt; Rp20rb</span>
+            </div>
+            <div class="bocor-body">
+              <div class="bocor-main">
+                <span class="muted-label">Akumulasi Bulan Ini</span>
+                <div id="bocor-total" class="big-metric tabular-nums">Rp0</div>
+              </div>
+              <div class="bocor-side">
+                <div class="bocor-mini-stat">
+                  <strong id="bocor-count" class="tabular-nums">0x</strong>
+                  <span>transaksi kecil</span>
+                </div>
+                <div class="bocor-mini-stat">
+                  <strong id="bocor-share" class="tabular-nums">0%</strong>
+                  <span>dari belanja bulan ini</span>
+                </div>
+              </div>
+            </div>
+            <p id="bocor-note" class="card-footnote">Pengeluaran kecil di bawah Rp20.000 sering tidak terasa, pantau di sini.</p>
+          </article>
+
+          <!-- Target Impian Card -->
+          <article class="card goal-highlight-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <i data-lucide="target" class="title-icon"></i>
+                <h2 class="card-title">Target Impian Utama</h2>
+              </div>
+              <button type="button" id="btn-home-manage-goals" class="btn-text-link">Kelola</button>
+            </div>
+            <div id="home-goal-content">
+              <!-- Rendered dynamically by app.js -->
+            </div>
+          </article>
+        </div>
+
+        <!-- Transaksi Hari Ini -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="receipt" class="title-icon"></i>
+              <h2 class="card-title">Pengeluaran Hari Ini</h2>
+            </div>
+            <button type="button" id="btn-see-all-history" class="btn-text-link">Lihat Semua</button>
+          </div>
+          <div id="home-today-list" class="tx-list">
+            <!-- Rendered dynamically by app.js -->
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 2: RIWAYAT -->
+      <section id="view-history" class="view" aria-label="Riwayat Transaksi">
+        <article class="card filter-card">
+          <div class="filter-row">
+            <div class="search-box">
+              <i data-lucide="search"></i>
+              <input type="search" id="history-search" placeholder="Cari item pengeluaran..." aria-label="Cari transaksi">
+            </div>
+            <input type="month" id="history-month" class="month-input" aria-label="Pilih bulan">
+          </div>
+
+          <div id="history-category-filters" class="filter-chips">
+            <!-- Rendered dynamically by app.js -->
+          </div>
+
+          <div class="history-summary-bar">
+            <span>Menampilkan <strong id="history-count" class="tabular-nums">0</strong> transaksi</span>
+            <span>Total: <strong id="history-total" class="tabular-nums">Rp0</strong></span>
+          </div>
+        </article>
+
+        <div id="history-grouped-list" class="history-groups">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- TAB 3: FITUR HEMAT (WISHLIST 7 HARI & MASAK VS BELI) -->
+      <section id="view-saving" class="view" aria-label="Fitur Hemat">
+        <div class="segmented-control" role="tablist">
+          <button type="button" class="segment-btn active" data-saving-tab="wishlist" role="tab" aria-selected="true">
+            <i data-lucide="hourglass"></i>
+            <span>Wishlist 7 Hari</span>
+          </button>
+          <button type="button" class="segment-btn" data-saving-tab="cooking" role="tab" aria-selected="false">
+            <i data-lucide="chef-hat"></i>
+            <span>Masak vs Beli</span>
+          </button>
+        </div>
+
+        <!-- Sub-tab: Wishlist Tunggu 7 Hari -->
+        <div id="subtab-wishlist" class="subtab active">
+          <article class="card highlight-emerald-card">
+            <div class="highlight-row">
+              <div>
+                <span class="highlight-label">Uang yang Berhasil Diselamatkan</span>
+                <div id="wishlist-saved-total" class="highlight-amount tabular-nums">Rp0</div>
+                <span id="wishlist-saved-sub" class="highlight-sub">Dari 0 barang impulsif yang dibatalkan</span>
+              </div>
+              <div class="highlight-icon-circle">
+                <i data-lucide="shield-check"></i>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <i data-lucide="clock" class="title-icon"></i>
+                <h2 class="card-title">Tahan Keinginan (Tunggu 7 Hari)</h2>
+              </div>
+            </div>
+            <form id="wishlist-form" class="stack-form">
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="wish-name">Barang Non-Esensial</label>
+                  <input type="text" id="wish-name" placeholder="Misal: TWS, Sepatu, Jaket" required>
+                </div>
+                <div class="field">
+                  <label for="wish-price">Harga (Rp)</label>
+                  <input type="number" id="wish-price" min="1000" step="500" placeholder="150000" required>
+                </div>
+              </div>
+              <div id="wish-meal-preview" class="info-banner hidden">
+                <i data-lucide="utensils"></i>
+                <span id="wish-meal-preview-text"></span>
+              </div>
+              <button type="submit" class="btn-primary btn-full">
+                <i data-lucide="plus-circle"></i>
+                <span>Masukkan Masa Tunggu 7 Hari</span>
+              </button>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <i data-lucide="list-checks" class="title-icon"></i>
+                <h2 class="card-title">Daftar Tunggu Aktif</h2>
+              </div>
+              <span id="wishlist-active-count" class="pill-soft">0 item</span>
+            </div>
+            <div id="wishlist-active-list" class="stack-list">
+              <!-- Rendered dynamically by app.js -->
+            </div>
+          </article>
+
+          <article id="wishlist-resolved-card" class="card hidden">
+            <div class="card-header">
+              <div class="card-title-group">
+                <i data-lucide="archive" class="title-icon"></i>
+                <h2 class="card-title">Riwayat Keputusan Wishlist</h2>
+              </div>
+            </div>
+            <div id="wishlist-resolved-list" class="stack-list">
+              <!-- Rendered dynamically by app.js -->
+            </div>
+          </article>
+        </div>
+
+        <!-- Sub-tab: Masak Sendiri vs Beli Jadi -->
+        <div id="subtab-cooking" class="subtab">
+          <article class="card highlight-emerald-card">
+            <div class="highlight-row">
+              <div>
+                <span class="highlight-label">Total Dihemat Minggu Ini (Masak)</span>
+                <div id="cook-week-saved" class="highlight-amount tabular-nums">Rp0</div>
+                <span id="cook-week-sub" class="highlight-sub">0 porsi dimasak sendiri (vs Rp15.000/porsi)</span>
+              </div>
+              <div class="highlight-icon-circle">
+                <i data-lucide="utensils-crossed"></i>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <i data-lucide="shopping-basket" class="title-icon"></i>
+                <h2 class="card-title">Catat Belanja Bahan Masak</h2>
+              </div>
+            </div>
+            <form id="cooking-form" class="stack-form">
+              <div class="field">
+                <label for="cook-items">Bahan / Menu Masak</label>
+                <input type="text" id="cook-items" placeholder="Misal: Beras, telur, tempe, bayam" required>
+              </div>
+              <div class="form-row-3">
+                <div class="field">
+                  <label for="cook-cost">Total Belanja (Rp)</label>
+                  <input type="number" id="cook-cost" min="500" step="500" placeholder="32000" required>
+                </div>
+                <div class="field">
+                  <label for="cook-portions">Hasil Porsi</label>
+                  <input type="number" id="cook-portions" min="1" max="100" value="4" required>
+                </div>
+                <div class="field">
+                  <label for="cook-date">Tanggal (WIB)</label>
+                  <input type="date" id="cook-date" required>
+                </div>
+              </div>
+
+              <div id="cook-preview-banner" class="info-banner hidden">
+                <i data-lucide="calculator"></i>
+                <span id="cook-preview-text"></span>
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="cook-link-tx" checked>
+                <span>Catat otomatis ke pengeluaran Makan &amp; Minum</span>
+              </label>
+
+              <button type="submit" class="btn-primary btn-full">
+                <i data-lucide="check-circle-2"></i>
+                <span>Simpan &amp; Bandingkan</span>
+              </button>
+            </form>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <i data-lucide="history" class="title-icon"></i>
+                <h2 class="card-title">Riwayat Masak Sendiri</h2>
+              </div>
+            </div>
+            <div id="cooking-history-list" class="stack-list">
+              <!-- Rendered dynamically by app.js -->
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 4: ANALISIS -->
+      <section id="view-analytics" class="view" aria-label="Analisis Keuangan">
+        <!-- Smart Spending Review -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="sparkles" class="title-icon"></i>
+              <h2 class="card-title">Asisten Evaluasi Mingguan</h2>
+            </div>
+            <span class="pill-soft">7 hari WIB</span>
+          </div>
+          <div id="smart-review-list" class="insight-list">
+            <!-- Rendered dynamically by app.js -->
+          </div>
+        </article>
+
+        <!-- Doughnut Chart -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="pie-chart" class="title-icon"></i>
+              <h2 class="card-title">Porsi Pengeluaran Bulan Ini</h2>
+            </div>
+            <span id="chart-month-total" class="pill-soft tabular-nums">Rp0</span>
+          </div>
+          <div id="chart-wrapper" class="chart-wrapper">
+            <canvas id="category-chart"></canvas>
+            <div id="chart-empty" class="empty-state hidden">
+              <i data-lucide="pie-chart"></i>
+              <p>Belum ada pengeluaran bulan ini untuk ditampilkan di grafik.</p>
+            </div>
+          </div>
+          <div id="chart-legend-list" class="chart-legend-list">
+            <!-- Rendered dynamically by app.js -->
+          </div>
+        </article>
+
+        <!-- Pay Yourself First Breakdown -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="landmark" class="title-icon"></i>
+              <h2 class="card-title">Alokasi Awal Bulan (Pay Yourself First)</h2>
+            </div>
+          </div>
+          <div id="allocation-breakdown" class="allocation-list">
+            <!-- Rendered dynamically by app.js -->
+          </div>
+        </article>
+
+        <!-- Daftar Target Impian -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="trophy" class="title-icon"></i>
+              <h2 class="card-title">Semua Target Impian</h2>
+            </div>
+            <button type="button" id="btn-add-goal" class="btn-small-primary">
+              <i data-lucide="plus"></i>
+              <span>Tambah</span>
+            </button>
+          </div>
+          <p class="card-subdesc">Bonus Hemat harian dari pengeluaran di bawah batas otomatis mengisi target prioritas Anda.</p>
+          <div id="analytics-goals-list" class="stack-list">
+            <!-- Rendered dynamically by app.js -->
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 5: PENGATURAN -->
+      <section id="view-settings" class="view" aria-label="Pengaturan">
+        <!-- Anggaran & Alokasi -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="sliders-horizontal" class="title-icon"></i>
+              <h2 class="card-title">Anggaran &amp; Pay Yourself First</h2>
+            </div>
+          </div>
+          <form id="settings-budget-form" class="stack-form">
+            <div class="field">
+              <label for="set-monthly-budget">Anggaran Bulanan (Rp)</label>
+              <input type="number" id="set-monthly-budget" min="100000" step="10000" required>
+              <small class="field-help">Default Rp1.400.000 (kisaran Rp1,3–1,5 juta)</small>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="set-saving-alloc">Tabungan / Darurat (Rp)</label>
+                <input type="number" id="set-saving-alloc" min="0" step="5000" required>
+              </div>
+              <div class="field">
+                <label for="set-invest-alloc">Investasi (Rp)</label>
+                <input type="number" id="set-invest-alloc" min="0" step="5000" required>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="set-fixed-bills">Pos Tetap / Kost Opsional (Rp)</label>
+              <input type="number" id="set-fixed-bills" min="0" step="10000" required>
+              <small class="field-help">Isi jika sewa kost/tagihan tetap ingin dipisah dari jatah harian.</small>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="set-meal-ref">Patokan 1 Porsi Makan (Rp)</label>
+                <input type="number" id="set-meal-ref" min="5000" step="1000" required>
+              </div>
+              <div class="field">
+                <label for="set-bocor-limit">Batas "Bocor Halus" (Rp)</label>
+                <input type="number" id="set-bocor-limit" min="5000" step="1000" required>
+              </div>
+            </div>
+
+            <div class="info-banner">
+              <i data-lucide="shield-alert"></i>
+              <span>Batas Aman Harian Anda: <strong id="set-daily-preview" class="tabular-nums">Rp0</strong>/hari</span>
+            </div>
+
+            <button type="submit" class="btn-primary btn-full">
+              <i data-lucide="save"></i>
+              <span>Simpan Pengaturan Anggaran</span>
+            </button>
+          </form>
+        </article>
+
+        <!-- Tampilan & Privasi -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="shield" class="title-icon"></i>
+              <h2 class="card-title">Tampilan &amp; Privasi</h2>
+            </div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-info">
+              <strong>Mode Gelap (Dark Mode)</strong>
+              <span>Nyaman di mata saat mencatat keuangan malam hari</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setting-dark-toggle">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-title-row">
+                <strong>Kunci PIN 4 Digit</strong>
+                <span id="pin-status-badge" class="pill-soft">Nonaktif</span>
+              </div>
+              <span>Lindungi catatan keuangan saat aplikasi dibuka</span>
+            </div>
+          </div>
+          <div class="btn-row-wrap">
+            <button type="button" id="btn-pin-setup" class="btn-secondary">
+              <i data-lucide="key-round"></i>
+              <span id="btn-pin-setup-label">Aktifkan PIN</span>
+            </button>
+            <button type="button" id="btn-pin-disable" class="btn-outline-danger hidden">
+              <i data-lucide="shield-off"></i>
+              <span>Matikan PIN</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Backup & Restore -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <i data-lucide="database-backup" class="title-icon"></i>
+              <h2 class="card-title">Backup &amp; Restore Data</h2>
+            </div>
+          </div>
+          <p class="card-subdesc">Semua data tersimpan lokal di browser HP Anda. Rutin backup untuk mencegah data hilang saat ganti perangkat.</p>
+
+          <div class="backup-grid">
+            <button type="button" id="btn-export-json" class="btn-secondary">
+              <i data-lucide="file-json"></i>
+              <span>Export JSON</span>
+            </button>
+            <button type="button" id="btn-export-csv" class="btn-secondary">
+              <i data-lucide="file-spreadsheet"></i>
+              <span>Export CSV</span>
+            </button>
+            <button type="button" id="btn-import-json" class="btn-secondary">
+              <i data-lucide="upload"></i>
+              <span>Import JSON</span>
+            </button>
+            <button type="button" id="btn-reset-data" class="btn-outline-danger">
+              <i data-lucide="trash-2"></i>
+              <span>Reset Data</span>
+            </button>
+          </div>
+          <input type="file" id="import-file-input" accept=".json,application/json" class="hidden">
+        </article>
+
+        <p class="app-footer-note">SakuKost v1.0 • Zona Waktu WIB (Asia/Jakarta) • Offline-Ready PWA</p>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="Navigasi utama">
+      <button type="button" class="nav-item active" data-view="home">
+        <i data-lucide="home"></i>
+        <span>Beranda</span>
+      </button>
+      <button type="button" class="nav-item" data-view="history">
+        <i data-lucide="history"></i>
+        <span>Riwayat</span>
+      </button>
+      <button type="button" class="nav-item" data-view="saving">
+        <i data-lucide="piggy-bank"></i>
+        <span>Hemat</span>
+      </button>
+      <button type="button" class="nav-item" data-view="analytics">
+        <i data-lucide="bar-chart-3"></i>
+        <span>Analisis</span>
+      </button>
+      <button type="button" class="nav-item" data-view="settings">
+        <i data-lucide="settings"></i>
+        <span>Pengaturan</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: Edit Transaksi -->
+  <div id="modal-edit-tx" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-edit-tx-title">
+    <div class="modal-backdrop" data-close-modal="modal-edit-tx"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-edit-tx-title">Edit Transaksi</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-edit-tx" aria-label="Tutup">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="edit-tx-form" class="stack-form">
+        <input type="hidden" id="edit-tx-id">
+        <div class="field">
+          <label for="edit-tx-name">Nama Pengeluaran</label>
+          <input type="text" id="edit-tx-name" required>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="edit-tx-amount">Nominal (Rp)</label>
+            <input type="number" id="edit-tx-amount" min="100" step="100" required>
+          </div>
+          <div class="field">
+            <label for="edit-tx-date">Tanggal (WIB)</label>
+            <input type="date" id="edit-tx-date" required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="edit-tx-category">Kategori</label>
+          <select id="edit-tx-category" required></select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="modal-edit-tx">Batal</button>
+          <button type="submit" class="btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Tambah / Edit Target Impian -->
+  <div id="modal-goal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-goal-title">
+    <div class="modal-backdrop" data-close-modal="modal-goal"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-goal-title">Tambah Target Impian</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-goal" aria-label="Tutup">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="goal-form" class="stack-form">
+        <input type="hidden" id="goal-id">
+        <div class="field">
+          <label for="goal-name">Nama Target Barang / Dana</label>
+          <input type="text" id="goal-name" placeholder="Misal: Sepatu Running, Dana Mudik, SSD" required>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="goal-target-amount">Target Dana (Rp)</label>
+            <input type="number" id="goal-target-amount" min="10000" step="5000" placeholder="500000" required>
+          </div>
+          <div class="field">
+            <label for="goal-manual-saved">Dana Awal/Manual (Rp)</label>
+            <input type="number" id="goal-manual-saved" min="0" step="5000" value="0" required>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="goal-make-primary" checked>
+          <span>Jadikan target prioritas (menerima Bonus Hemat harian)</span>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="modal-goal">Batal</button>
+          <button type="submit" class="btn-primary">Simpan Target</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Setor Dana Manual ke Target -->
+  <div id="modal-goal-deposit" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-deposit-title">
+    <div class="modal-backdrop" data-close-modal="modal-goal-deposit"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-deposit-title">Tambah Tabungan Target</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-goal-deposit" aria-label="Tutup">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="goal-deposit-form" class="stack-form">
+        <input type="hidden" id="deposit-goal-id">
+        <p id="deposit-goal-label" class="card-subdesc"></p>
+        <div class="field">
+          <label for="deposit-amount">Nominal Tambahan (Rp)</label>
+          <input type="number" id="deposit-amount" min="1000" step="1000" placeholder="25000" required>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="modal-goal-deposit">Batal</button>
+          <button type="submit" class="btn-primary">Tambahkan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
